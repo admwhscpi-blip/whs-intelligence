@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Warehouse Simulator - Step 3 Complete</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #00D2FF; 
+            --bg-dark: #020408; 
+            --surface: #0A0F1E;
+            --border: rgba(255, 255, 255, 0.1); 
+            --glass: rgba(255, 255, 255, 0.05);
+            --danger: #EF4444;
+            --warning: #F59E0B;
+            --success: #10B981;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg-dark); color: #E2E8F0; overflow: hidden; height: 100vh; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        .app-container { display: flex; flex-direction: column; height: 100vh; padding: 20px; gap: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+        .main-layout { display: grid; grid-template-columns: 350px 1fr; gap: 20px; flex: 1; min-height: 0; }
+
+        .sidebar { 
+            background: var(--surface); border: 1px solid var(--border); border-radius: 20px; 
+            padding: 20px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        .config-box { padding: 15px; background: rgba(0,210,255,0.05); border-radius: 12px; border: 1px solid var(--accent); }
+        .warehouse-item { 
+            background: var(--glass); border: 1px solid var(--border); padding: 15px; border-radius: 12px; 
+            position: relative; margin-bottom: 10px; border-left: 4px solid var(--accent);
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+
+        select, input { 
+            width: 100%; background: rgba(0,0,0,0.5); border: 1px solid var(--border); padding: 10px; 
+            border-radius: 8px; color: white; margin-top: 5px; font-size: 13px; outline: none;
+            transition: 0.3s;
+        }
+        select:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; background: rgba(255,255,255,0.02); }
+        select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(0, 210, 255, 0.2); }
+        input[type="number"], input[type="text"], select {
+            font-size: 16px !important; /* Mencegah iPhone otomatis zoom saat klik input */
+        }
+        label { font-size: 10px; font-weight: 800; color: #94A3B8; text-transform: uppercase; display: block; margin-top: 10px; letter-spacing: 1px; }
+
+        .btn { padding: 12px; border-radius: 10px; border: none; font-weight: 800; cursor: pointer; text-transform: uppercase; transition: 0.3s; text-align: center; }
+        .btn-update { background: linear-gradient(135deg, var(--accent), #3A7BD5); color: #000; width: 100%; margin-bottom: 10px; box-shadow: 0 5px 15px rgba(0, 210, 255, 0.3); }
+        .btn-mode { background: transparent; color: #fff; border: 1px solid var(--border); font-size: 11px; padding: 8px 15px; }
+        .btn-mode.active { border-color: var(--accent); color: var(--accent); background: rgba(0, 210, 255, 0.1); }
+        .btn-reset { font-size: 9px; padding: 4px 8px; margin-top: 5px; background: var(--danger); color: white; border-radius: 4px; display: none; }
+
+        /* SUMMARY CARDS (STEP 3) */
+        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 5px; flex-shrink: 0; }
+        .stat-card { 
+            background: var(--surface); border: 1px solid var(--border); padding: 15px; border-radius: 15px;
+            text-align: center; position: relative; border-bottom: 3px solid var(--accent);
+        }
+        .stat-card h4 { font-size: 10px; color: #94A3B8; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 1px; }
+        .stat-card .value { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: white; }
+
+        .visual-monitor {
+            display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 15px;
+            background: var(--surface); padding: 20px; border-radius: 20px; border: 1px solid var(--border);
+            overflow-y: auto; align-content: flex-start; max-height: 40%;
+        }
+
+        .tank-wrapper { text-align: center; transition: 0.3s; padding: 10px; border-radius: 15px; display: flex; flex-direction: column; align-items: center; }
+        .tank {
+            width: 70px; border: 3px solid #334155; border-radius: 8px;
+            position: relative; overflow: hidden; background: #000; margin: 0 auto;
+        }
+        .water {
+            position: absolute; bottom: 0; left: 0; width: 100%; 
+            background: linear-gradient(to top, #00D2FF, #3A7BD5);
+            transition: height 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }@keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .critical-alert { animation: pulse-red 1.5s infinite; border: 3px solid var(--danger) !important; }
+        .water-wave {
+            position: absolute; top: -12px; left: -50%; width: 200%; height: 25px;
+            background: rgba(255,255,255,0.3); border-radius: 35%;
+            animation: wave 4s infinite linear;
+        }
+        @keyframes wave { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        .tank-label { font-size: 11px; font-weight: 800; color: #94A3B8; margin-top: 10px; line-height: 1.2; }
+        .tank-percent { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 800; }
+
+        .table-area { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; position: relative; flex: 1; }
+        .scroll-viewport { 
+            flex: 1; 
+            overflow: auto; 
+            -webkit-overflow-scrolling: touch; /* Supaya scroll di iPhone mulus */
+            border-radius: 0 0 20px 20px;
+        }
+        table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+        
+        thead th { 
+            position: sticky; top: 0; background: #0D1321; z-index: 100; 
+            border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); 
+            padding: 8px 12px; color: #94A3B8; font-size: 9px; text-transform: uppercase;
+        }
+        thead tr:nth-child(2) th { top: 31px; z-index: 101; background: #111827; color: var(--accent); }
+        thead tr:nth-child(3) th { top: 62px; z-index: 101; background: #161b22; }
+
+        .sticky-col { 
+            position: sticky; left: 0; z-index: 150; background: #0D1321 !important; 
+            border-right: 3px solid var(--accent) !important; font-weight: 800; color: var(--accent);
+        }
+
+        td { padding: 12px 15px; text-align: center; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); font-size: 12px; transition: 0.2s; }
+        
+        #exit-fs { 
+            position: fixed; top: 20px; right: 20px; z-index: 9999; display: none; 
+            background: var(--danger); color: white; padding: 12px 30px; border-radius: 50px; 
+            border: none; font-weight: 800; cursor: pointer;
+        }
+        body.fullscreen-mode #exit-fs { display: block; }
+        
+        .status-danger { color: var(--danger); font-weight: 800; background: rgba(239, 68, 68, 0.1); }
+        .status-warning { color: var(--warning); font-weight: 800; }
+        .status-success { color: var(--success); font-weight: 800; }
+
+        .custom-cat-wrapper { display: none; margin-top: 5px; animation: slideIn 0.3s ease-out; }
+        .custom-cat-wrapper.active { display: block; }
+        /* STEP 5: MOBILE OPTIMIZATION */
+        @media (max-width: 1024px) {
+            .main-layout { 
+                grid-template-columns: 1fr; 
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+            }
+            .sidebar { 
+                max-height: none; 
+                overflow-y: visible;
+            }
+            body { overflow: auto; height: auto; }
+            .app-container { height: auto; }
+            .visual-monitor { max-height: none; }
+            .table-area { min-height: 400px; }
+            header { flex-direction: column; gap: 15px; text-align: center; }
+        }
+
+        /* Perbaikan ukuran font untuk HP */
+        @media (max-width: 640px) {
+            .stat-card .value { font-size: 18px; }
+            .btn { padding: 15px; font-size: 14px; }
+            h1 { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<button id="exit-fs" onclick="toggleFS()">EXIT FULLSCREEN (ESC)</button>
+
+<div class="app-container">
+    <header>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="width: 40px; height: 40px; background: var(--accent); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #000;">D</div>
+            <h1 style="letter-spacing: -1px; text-transform: uppercase;">WHS <span style="color:var(--accent)">INTELLIGENCE</span></h1>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button id="m-comp" class="btn btn-mode active" onclick="setTableMode('compact')">Ringkas</button>
+            <button id="m-det" class="btn btn-mode" onclick="setTableMode('detailed')">Lengkap</button>
+            <button class="btn btn-mode" onclick="downloadCSV()" style="background:var(--success); color:#fff; border:none;">UNDUH LAPORAN</button>
+            <button class="btn btn-mode" onclick="toggleFS()" style="background:var(--accent); color:#000; border:none;">FULLSCREEN</button>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <aside class="sidebar">
+            <div class="config-box">
+                <label>1. Jenis Simulasi</label>
+                <select id="sim-type" onchange="lockAndPopulate()">
+                    <option value="">-- Pilih Tipe --</option>
+                    <option value="A">A: RM-Storage</option>
+                    <option value="B">B: Bulk (SBM & PKM)</option>
+                    <option value="C">C: CPO (Locked CPO)</option>
+                </select>
+                <button id="reset-type" class="btn-reset" onclick="resetSimType()">Ganti Jenis Simulasi</button>
+
+                <label>2. Pilih Gudang</label>
+                <select id="wh-selector" onchange="autoAddWH()">
+                    <option value="">-- Pilih Gudang --</option>
+                </select>
+            </div>
+
+            <button class="btn btn-update" onclick="runSimulation()">UPDATE ANALISA</button>
+            
+            <div style="background: rgba(255,255,255,0.03); padding: 12px; border-radius: 12px; border: 1px solid var(--border);">
+                <label>Mulai Tanggal</label>
+                <input type="date" id="start-date" onchange="runSimulation()">
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px;">
+                    <div>
+                        <label>Hari Monitor</label>
+                        <input type="number" id="visual-day" value="1" min="1" onchange="updateVisualTanks()">
+                    </div>
+                    <div>
+                        <label>Durasi (Hari)</label>
+                        <input type="number" id="sim-days" value="30">
+                    </div>
+                </div>
+            </div>
+
+            <div id="wh-input-list"></div>
+            <button id="btn-custom-add" class="btn btn-mode" style="width:100%; border-style: dashed; margin-top: 10px;" onclick="addNewCustomWH()">+ TAMBAH UNIT MANUAL</button>
+        </aside>
+
+        <main style="display: flex; flex-direction: column; gap: 15px; min-height: 0;">
+            <div class="summary-grid" id="summary-cards">
+                <div class="stat-card"><h4>System Capacity</h4><div class="value" id="total-cap">0</div></div>
+                <div class="stat-card"><h4>System Stock</h4><div class="value" id="total-stock">0</div></div>
+                <div class="stat-card"><h4>Avg. Occupancy</h4><div class="value" id="total-util" style="color:var(--accent)">0%</div></div>
+            </div>
+
+            <div class="visual-monitor" id="tank-container"></div>
+
+            <div class="table-area">
+                <div class="scroll-viewport">
+                    <table id="simTable">
+                        <thead id="t-head"></thead>
+                        <tbody id="t-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    // KODE LAMA DIPERTAHANKAN 100%
+    const DEFAULTS = {
+        'RM Total': 8000, 'Gebang-A': 2700, 'Gebang-B': 1360, 'Samping-C': 2600,
+        'Samping-D': 2600, 'Samping-E': 3800, 'Samping-F': 3000,
+        'BK1': 6000, 'BK2': 3000, 'BK3': 3000, 'BK4': 3000, 'BK5': 3000, 'BK6': 3000,
+        'TK1': 150, 'TK2': 150, 'TK3': 150, 'TK4': 500, 'TK5': 500, 'TK6': 500
+    };
+
+    const RESTRICTIONS = { 'Samping-C': 'Kontrak Mau Habis' };
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('start-date').value = today;
+
+    const simData = {
+        'A': ['RM Total', 'Gebang-A', 'Gebang-B', 'Samping-C', 'Samping-D', 'Samping-E', 'Samping-F'],
+        'B': ['BK1', 'BK2', 'BK3', 'BK4', 'BK5', 'BK6'],
+        'C': ['TK1', 'TK2', 'TK3', 'TK4', 'TK5', 'TK6']
+    };
+
+    let globalDataset = [];
+    let tableMode = 'compact';
+
+    // FUNGSI LAMA DIPERTAHANKAN
+    function lockAndPopulate() {
+        const typeSelect = document.getElementById('sim-type');
+        const selector = document.getElementById('wh-selector');
+        const resetBtn = document.getElementById('reset-type');
+        const type = typeSelect.value;
+        if (type) {
+            typeSelect.disabled = true;
+            resetBtn.style.display = 'inline-block';
+            selector.innerHTML = '<option value="">-- Pilih Gudang --</option>';
+            simData[type].forEach(wh => {
+                const opt = document.createElement('option');
+                opt.value = wh; opt.textContent = wh;
+                selector.appendChild(opt);
+                createInputBox(wh);
+            });
+        }
+    }
+
+    function resetSimType() {
+        if(confirm("Ganti kategori akan menghapus semua unit. Lanjut?")) {
+            const typeSelect = document.getElementById('sim-type');
+            typeSelect.disabled = false;
+            typeSelect.value = "";
+            document.getElementById('reset-type').style.display = 'none';
+            document.getElementById('wh-selector').innerHTML = '<option value="">-- Pilih Gudang --</option>';
+            document.getElementById('wh-input-list').innerHTML = "";
+            runSimulation();
+        }
+    }
+
+    function toggleFS() { document.body.classList.toggle('fullscreen-mode'); }
+
+    function setTableMode(m) {
+        tableMode = m;
+        document.getElementById('m-comp').classList.toggle('active', m === 'compact');
+        document.getElementById('m-det').classList.toggle('active', m === 'detailed');
+        runSimulation();
+    }
+
+    function autoAddWH() {
+        const name = document.getElementById('wh-selector').value;
+        if (name) createInputBox(name);
+        document.getElementById('wh-selector').value = ""; 
+    }
+
+    function addNewCustomWH() { createInputBox("Unit Baru"); }
+
+    function toggleCustomInput(selectEl) {
+        const wrapper = selectEl.nextElementSibling;
+        if (selectEl.value === 'CUSTOM') wrapper.classList.add('active');
+        else wrapper.classList.remove('active');
+        runSimulation();
+    }
+
+    function createInputBox(name) {
+        const type = document.getElementById('sim-type').value;
+        const list = document.getElementById('wh-input-list');
+        const existing = Array.from(document.querySelectorAll('.wh-name')).find(i => i.value === name);
+        if (existing && name !== "Unit Baru") return;
+
+        let matVal = (type === 'B') ? "SBM/PKM" : (type === 'C' ? "CPO" : "Material");
+        let capVal = DEFAULTS[name] || 5000;
+
+        const div = document.createElement('div');
+        div.className = 'warehouse-item';
+        div.innerHTML = `
+            <button onclick="this.parentElement.remove(); runSimulation();" style="position:absolute; top:8px; right:8px; background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;">✕</button>
+            <input type="text" class="wh-name" value="${name}" style="color:var(--accent); font-weight:800; border:none; background:transparent; padding:0; margin:0;">
+            <div><label>Jenis Material</label><input type="text" class="wh-material" value="${matVal}"></div>
+            <div>
+                <label>Kategori</label>
+                <select class="wh-cat-select" onchange="toggleCustomInput(this)">
+                    <option value="">-- Tanpa Kategori --</option>
+                    <option value="IMPORT">IMPORT</option><option value="CURAH">CURAH</option>
+                    <option value="LOKAL">LOKAL</option><option value="RBF">RBF</option>
+                    <option value="CUSTOM">CUSTOM</option>
+                    </select>
+            </div>
+            <div style="margin-top: 10px;">
+                <label>Prioritas Pengisian</label>
+                <select class="wh-priority" onchange="runSimulation()">
+                    <option value="1">Prioritas 1 (Utama)</option>
+                    <option value="2">Prioritas 2 (Cadangan)</option>
+                    <option value="3">Prioritas 3 (Darurat)</option>
+                </select>
+                </select>
+                <div class="custom-cat-wrapper"><input type="text" class="wh-cat-custom" placeholder="Ketik..."></div>
+            </div><div><label>Out</label><input type="number" class="wh-out" value="80"></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top:10px; border-top:1px solid var(--border); padding-top:10px;">
+                <div><label>Cap</label><input type="number" class="wh-cap" value="${capVal}"></div>
+                <div><label>WIP</label><input type="number" class="wh-wip" value="${Math.round(capVal*0.3)}"></div>
+                <div><label>In</label><input type="number" class="wh-in" value="100"></div>
+                <div><label>Out</label><input type="number" class="wh-out" value="80"></div>
+                <div style="grid-column: span 2; margin-top: 10px; padding: 8px; background: rgba(0,0,0,0.3); border-radius: 6px; border: 1px dashed var(--border);">
+                    <div style="display: flex; justify-content: space-between; font-size: 10px;">
+                        <span style="color: #94A3B8;">SISA SLOT:</span>
+                        <span class="info-remaining" style="color: var(--success); font-weight: 800;">-</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 4px;">
+                        <span style="color: #94A3B8;">ESTIMASI PENUH:</span>
+                        <span class="info-full-day" style="color: var(--accent); font-weight: 800;">N/A</span>
+                    </div>
+                </div>
+            </div>`;
+        list.appendChild(div);
+        runSimulation();
+    }
+
+    // RUN SIMULATION TETAP ADA & DITAMBAH LOGIKA SUMMARY (STEP 3)
+    function runSimulation() {
+        const days = parseInt(document.getElementById('sim-days').value) || 1;
+        const startDateValue = document.getElementById('start-date').value;
+        const items = document.querySelectorAll('.warehouse-item');
+        globalDataset = [];
+
+        items.forEach(el => {
+            const name = el.querySelector('.wh-name').value;
+            const catSelect = el.querySelector('.wh-cat-select').value;
+            let finalCategory = catSelect === 'CUSTOM' ? el.querySelector('.wh-cat-custom').value : catSelect;
+            const isRestricted = (finalCategory === 'RBF' && RESTRICTIONS[name]);
+            
+            globalDataset.push({
+                name: name,
+                material: el.querySelector('.wh-material').value,
+                category: finalCategory,
+                cap: parseFloat(el.querySelector('.wh-cap').value) || 0,
+                start: isRestricted ? 0 : (parseFloat(el.querySelector('.wh-wip').value) || 0),
+                in: isRestricted ? 0 : (parseFloat(el.querySelector('.wh-in').value) || 0),
+                out: isRestricted ? 0 : (parseFloat(el.querySelector('.wh-out').value) || 0),
+                priority: parseInt(el.querySelector('.wh-priority').value) || 1,
+                isLocked: isRestricted,
+                lockReason: RESTRICTIONS[name],
+                logs: []
+            });
+        });
+
+        let currentDay = new Date(startDateValue);
+        const labels = [];
+
+        for (let i = 0; i < days; i++) {
+            const dayStr = currentDay.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+            labels.push(dayStr);
+            // Ambil semua barang masuk & keluar sistem pada hari itu
+            let totalInToday = globalDataset.reduce((sum, m) => sum + m.in, 0);
+            let totalOutToday = globalDataset.reduce((sum, m) => sum + m.out, 0);
+            let netFlow = totalInToday - totalOutToday;
+
+            // Urutkan gudang berdasarkan prioritas (1 paling utama)
+            let sortedByPriority = [...globalDataset].sort((a, b) => a.priority - b.priority);
+
+            sortedByPriority.forEach(m => {
+                let prev = i === 0 ? m.start : m.logs[i - 1].stock;
+                let current;
+
+                if (netFlow > 0) {
+                    // Jika barang bertambah, isi gudang ini dulu sampai batas kapasitas
+                    let spaceLeft = m.cap - prev;
+                    let fill = Math.min(spaceLeft, netFlow);
+                    current = prev + fill;
+                    netFlow -= fill; // Sisa flow dilempar ke gudang prioritas berikutnya
+                } else if (netFlow < 0) {
+                    // Jika barang berkurang, kurangi dari gudang ini (netFlow itu negatif)
+                    let canTake = prev;
+                    let take = Math.min(canTake, Math.abs(netFlow));
+                    current = prev - take;
+                    netFlow += take; // Sisa pengurangan diambil dari gudang berikutnya
+                } else {
+                    current = prev;
+                }
+
+                m.logs.push({ 
+                    stock: current, 
+                    util: m.cap > 0 ? (current / m.cap) * 100 : 0 
+                });
+            });
+            currentDay.setDate(currentDay.getDate() + 1);
+        }
+
+        // --- TAMBAHAN STEP 3: LOGIKA DASHBOARD TOTALS ---
+        // STEP 4 ADDITION: Hitung Sisa Slot & Estimasi Penuh untuk Kotak Input
+        items.forEach((el, idx) => {
+            const m = globalDataset[idx];
+            const remaining = m.cap - m.start;
+            const infoRem = el.querySelector('.info-remaining');
+            const infoFull = el.querySelector('.info-full-day');
+            
+            // Tampilkan Sisa Slot
+            infoRem.innerText = Math.max(0, Math.round(remaining)).toLocaleString() + " Ton";
+            infoRem.style.color = remaining < (m.cap * 0.1) ? 'var(--danger)' : 'var(--success)';
+
+            // Cari hari ke berapa stok melebihi kapasitas
+            const fullDayLog = m.logs.find(log => log.stock > m.cap);
+            if (fullDayLog) {
+                const dayIndex = m.logs.indexOf(fullDayLog);
+                infoFull.innerText = labels[dayIndex] || "Penuh";
+                infoFull.style.color = 'var(--danger)';
+            } else {
+                infoFull.innerText = "Aman (30hr)";
+                infoFull.style.color = 'var(--success)';
+            }
+        });
+        updateDashboardTotals();
+        renderTable(labels, globalDataset);
+        updateVisualTanks();
+    }
+
+    function updateDashboardTotals() {
+        const dayIdx = (parseInt(document.getElementById('visual-day').value) || 1) - 1;
+        let totalCap = 0;
+        let totalStock = 0;
+
+        globalDataset.forEach(g => {
+            totalCap += g.cap;
+            const log = g.logs[dayIdx] || g.logs[0];
+            totalStock += log ? log.stock : 0;
+        });
+
+        const avgUtil = totalCap > 0 ? (totalStock / totalCap) * 100 : 0;
+        
+        document.getElementById('total-cap').innerText = Math.round(totalCap).toLocaleString();
+        document.getElementById('total-stock').innerText = Math.round(totalStock).toLocaleString();
+        const utilEl = document.getElementById('total-util');
+        utilEl.innerText = avgUtil.toFixed(1) + "%";
+        
+        // Warna Dinamis Summary
+        if(avgUtil > 90) utilEl.style.color = 'var(--danger)';
+        else if(avgUtil < 15) utilEl.style.color = 'var(--warning)';
+        else utilEl.style.color = 'var(--accent)';
+    }
+
+    function updateVisualTanks() {
+        const tankContainer = document.getElementById('tank-container');
+        const dayIdx = (parseInt(document.getElementById('visual-day').value) || 1) - 1;
+        if (globalDataset.length === 0) {
+            tankContainer.innerHTML = '<div style="color: #94A3B8; font-size: 12px; text-align: center; grid-column: 1/-1;">Konfigurasi Step 1 untuk melihat simulasi.</div>';
+            return;
+        }
+        tankContainer.innerHTML = '';
+        globalDataset.forEach(g => {
+            const log = g.logs[dayIdx] || g.logs[g.logs.length - 1];
+            const util = Math.min(100, log.util);
+            let waterColor = util > 90 ? 'var(--danger)' : (util < 15 ? 'var(--warning)' : '');
+            let visualHeight = Math.min(150, Math.max(60, 60 + (g.cap / 100)));
+
+            const tankDiv = document.createElement('div');
+            const isCritical = util >= 95 && !g.isLocked;
+            tankDiv.className = 'tank-wrapper' + (isCritical ? ' critical-alert' : '');
+            tankDiv.style.opacity = g.isLocked ? '0.5' : '1';
+            tankDiv.innerHTML = `
+                <div class="tank" style="height:${visualHeight}px; border-color:${g.isLocked ? '#475569' : (waterColor || '#334155')}">
+                    <div class="water" style="height:${g.isLocked ? 0 : util}%; background:${waterColor}">
+                        <div class="water-wave"></div>
+                    </div>
+                </div>
+                <div class="tank-label">
+                    <strong style="color:white">${g.name}</strong><br>
+                    <span style="font-size:9px; color:var(--accent)">${g.material}</span><br>
+                    <span class="tank-percent" style="color:${g.isLocked ? 'var(--danger)' : (waterColor || 'var(--accent)')}">
+                        ${g.isLocked ? 'LOCKED' : util.toFixed(1) + '%'}
+                    </span>
+                </div>`;
+            tankContainer.appendChild(tankDiv);
+        });
+    }
+
+    function renderTable(labels, dataset) {
+        const head = document.getElementById('t-head');
+        const body = document.getElementById('t-body');
+        const isDet = tableMode === 'detailed';
+
+        let h1 = `<tr><th rowspan="3" class="sticky-col">Timeline</th>`;
+        let h2 = `<tr>`;
+        let h3 = `<tr>`;
+
+        dataset.forEach(m => {
+            h1 += `<th colspan="${isDet ? 3 : 1}">${m.name}</th>`;
+            h2 += `<th colspan="${isDet ? 3 : 1}">${m.material} ${m.category ? '('+m.category+')' : ''}</th>`;
+            h3 += isDet ? `<th>In</th><th>Out</th><th>Stock</th>` : `<th>Util %</th>`;
+        });
+        h1 += `<th colspan="2" rowspan="2">System Info</th></tr>`;
+        h3 += `<th>Total</th><th>Status</th></tr>`;
+        head.innerHTML = h1 + h2 + h3;
+
+        let rows = "";
+        labels.forEach((l, i) => {
+            let row = `<tr><td class="sticky-col">${l}</td>`;
+            let tStock = 0, tCap = 0;
+            dataset.forEach(m => {
+                const log = m.logs[i];
+                tStock += log.stock; tCap += m.cap;
+                let cls = log.util > 90 ? 'status-danger' : (log.util < 15 ? 'status-warning' : '');
+                row += isDet ? `<td>${m.in}</td><td>${m.out}</td><td class="${cls}">${Math.round(log.stock)}</td>` : `<td class="${cls}">${log.util.toFixed(1)}%</td>`;
+            });
+            row += `<td>${Math.round(tStock)}</td><td><span class="${tStock > tCap ? 'status-danger' : 'status-success'}">${tStock > tCap ? 'OVER' : 'SAFE'}</span></td></tr>`;
+            rows += row;
+        });
+        body.innerHTML = rows;
+    }
+
+   function downloadCSV() {
+        let csv = [];
+        const rows = document.querySelectorAll("#simTable tr");
+        
+        for (let i = 0; i < rows.length; i++) {
+            let row = [], cols = rows[i].querySelectorAll("td, th");
+            for (let j = 0; j < cols.length; j++) {
+                // Bersihkan teks dari simbol-simbol aneh
+                let data = cols[j].innerText.replace(/(\r\n|\n|\r)/gm, " ").replace(/,/g, ".");
+                row.push(data);
+            }
+            csv.push(row.join(","));
+        }
+
+        const csvFile = new Blob([csv.join("\n")], { type: "text/csv" });
+        const downloadLink = document.createElement("a");
+        downloadLink.download = "Laporan_Simulasi_Gudang.csv";
+        downloadLink.href = window.URL.createObjectURL(csvFile);
+        downloadLink.style.display = "none";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+    }
+   window.onload = runSimulation;
+</script>
+</body>
+</html>
